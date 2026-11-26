@@ -23,7 +23,12 @@ SITE = "הרב יעקב מאור"
 # שה-route קיים ועונה, אחרת הטופס מת לכולם ולא רק לחלק.
 LEAD_ENDPOINT = "https://api.reshimu.co.il/"
 
+# עמודים שאינם לאינדקס: דף התודה שאליו Grow מעביר את הרוכש אחרי התשלום.
+NOINDEX = {"todah-tomer-dvora.html"}
+
 PAGES = {
+    "todah-tomer-dvora.html": ("books", f"תודה על הרכישה | {SITE}",
+                               "הורדת המהדורה האלקטרונית של לחיות תומר דבורה."),
     "index.html": ("home", f"{SITE} | ייעוץ אישי ועסקי",
                    "ייעוץ אישי, משפחתי ועסקי, ותשתיות בינה מלאכותית לעסק. חוכמת התורה "
                    "ועקרונות האמונה לצד כלים מהאקדמיה וניסיון משנת 2001."),
@@ -106,6 +111,8 @@ def main():
         for key in ("home", "ai", "books", "contact"):
             h = h.replace("{{NAV_%s}}" % key.upper(),
                           ' class="active"' if key == active else "")
+        if name in NOINDEX:
+            h = h.replace("</head>", '<meta name="robots" content="noindex, nofollow">\n</head>', 1)
         body = (HERE / "pages" / name).read_text(encoding="utf-8")
         (HERE / name).write_text(h + "\n" + body.rstrip() + "\n" + foot,
                                  encoding="utf-8")
