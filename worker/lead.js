@@ -4,13 +4,18 @@
 //   kind ריק  - טופס יצירת הקשר לייעוץ. שולח את הפנייה במייל ליעקב.
 //   kind=book - בקשת ספר מעמוד הספר. שולחת את הספר לפונה **אוטומטית**,
 //               ובמקביל מודיעה ליעקב מי ביקש.
+//   kind=pay  - עמוד התשלום (tashlum.html). פותח טופס תשלום של מורנינג
+//               (POST /payments/form) עם פרטי המשלם והסכום ממולאים, מחזיר את
+//               כתובת הסליקה של Grow, ומודיע ליעקב. הוראת קבע: החיוב הראשון
+//               כאן, והחיובים הבאים מהכרטיס השמור (אסימון) - בצד של ה-AIOS.
 //
 // למה בכלל: האתר סטטי (GitHub Pages) ולכן אין לו צד שרת. הפונקציה הזאת היא
 // כל צד השרת, והיא רצה על Cloudflare Workers בחינם. המייל נשלח דרך Composio
 // אל חשבון הג'ימייל שכבר מחובר ל-AIOS, כך ששום שירות טפסים חיצוני לא רואה
 // את הלידים.
 //
-// COMPOSIO_API_KEY מוזרק כסוד של ה-Worker ואינו נמצא בקוד.
+// COMPOSIO_API_KEY, MORNING_API_KEY_ID ו-MORNING_API_SECRET מוזרקים כסודות של
+// ה-Worker ואינם נמצאים בקוד.
 
 const ALLOWED = [
   "https://reshimu.co.il",
@@ -163,6 +168,133 @@ async function domainAcceptsMail(domain) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// תשלום לרשימו דרך מורנינג
+// ---------------------------------------------------------------------------
+// שלושת הפרמטרים שבלעדיהם מורנינג עונה "לא נמצא מסוף סליקה פעיל" (2600) או
+// 2422 נמדדו ב-30.11.2026: מזהה התוסף של מסוף Grow, group 100, ומחיר כולל
+// מע"מ (vatType 1 בשורה).
+const MORNING_TOKEN_URL = "https://api.morning.co/idp/v1/oauth/token";
+const MORNING_API = "https://api.greeninvoice.co.il/api/v1";
+const MORNING_PLUGIN = "a200aa19-c836-4763-92fe-f3aa4e043ef2";
+const PAY_PAGE = "https://reshimu.co.il/tashlum.html";
+const PLANS = { once: "תשלום חד פעמי", months: "הוראת קבע לתקופה", unlimited: "הוראת קבע ללא הגבלה" };
+
+async function morningToken(env) {
+  const r = await fetch(MORNING_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      grant_type: "client_credentials",
+      client_id: env.MORNING_API_KEY_ID,
+      client_secret: env.MORNING_API_SECRET,
+    }),
+  });
+  if (!r.ok) throw new Error("morning auth " + r.status);
+  return (await r.json()).accessToken;
+}
+
+async function handlePay(d, env, headers) {
+  const json = (obj, status) =>
+    new Response(JSON.stringify(obj), {
+      status,
+      headers: { ...headers, "Content-Type": "application/json; charset=utf-8" },
+    });
+
+  for (const f of ["name", "phone", "email", "amount", "plan"]) {
+    if (!d[f] || !String(d[f]).trim()) return json({ error: "missing " + f }, 400);
+  }
+  const email = String(d.email).trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "bad email" }, 400);
+  if (!(await domainAcceptsMail(email.split("@").pop().toLowerCase())))
+    return json({ error: "bad email domain" }, 422);
+  const digits = String(d.phone).trim().replace(/[\s\-().]/g, "");
+  if (!/^(\+?972|0)\d{8,9}$/.test(digits) && !/^\+\d{9,15}$/.test(digits))
+    return json({ error: "bad phone" }, 400);
+
+  const amount = Math.round(Number(d.amount) * 100) / 100;
+  if (!(amount >= 1 && amount <= 50000)) return json({ error: "bad amount" }, 400);
+  const plan = String(d.plan);
+  if (!PLANS[plan]) return json({ error: "bad plan" }, 400);
+  let months = 0;
+  if (plan === "months") {
+    months = parseInt(d.months, 10);
+    if (!(months >= 2 && months <= 60)) return json({ error: "bad months" }, 400);
+  }
+
+  const purpose = String(d.purpose || "").trim().slice(0, 200) || "תשלום לרשימו";
+  const planText =
+    plan === "once" ? PLANS.once
+    : plan === "months" ? `הוראת קבע חודשית, ${months} חיובים`
+    : "הוראת קבע חודשית ללא הגבלה";
+  const lineText = plan === "once" ? purpose : `${purpose} - ${planText}, חיוב ראשון`;
+
+  const form = {
+    description: "תשלום לרשימו",
+    type: 320,
+    lang: "he",
+    currency: "ILS",
+    vatType: 0,
+    amount,
+    maxPayments: 1,
+    pluginId: MORNING_PLUGIN,
+    group: 100,
+    client: {
+      name: String(d.name).trim().slice(0, 100),
+      emails: [email],
+      phone: digits,
+      add: true,
+    },
+    income: [{ description: lineText, quantity: 1, price: amount, currency: "ILS", vatType: 1 }],
+    remarks: planText,
+    custom: JSON.stringify({ plan, months, amount }),
+    successUrl: PAY_PAGE + "?done=1",
+    failureUrl: PAY_PAGE + "?fail=1",
+  };
+
+  let url = "";
+  let err = "";
+  try {
+    const tok = await morningToken(env);
+    const r = await fetch(MORNING_API + "/payments/form", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+      body: JSON.stringify(form),
+    });
+    const out = await r.json().catch(() => ({}));
+    if (r.ok && out.url) url = out.url;
+    else err = `${r.status} ${out.errorCode || ""} ${out.errorMessage || ""}`.trim();
+  } catch (e) {
+    err = String(e && e.message || e);
+  }
+
+  // ההודעה ליעקב - גם כשהפתיחה נכשלה, כדי שמשלם שנתקע לא ייעלם בשקט.
+  const notice =
+    `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.7">` +
+    `<h2 style="margin:0 0 14px">${url ? "נפתח תשלום בעמוד התשלום" : "פתיחת תשלום נכשלה"}</h2>` +
+    `<table style="border-collapse:collapse">` +
+    row("שם ומשפחה", d.name) +
+    row("טלפון", digits) +
+    row("דוא\"ל", email) +
+    row("עבור", purpose) +
+    row("סכום", amount + " ש\"ח") +
+    row("מסלול", planText) +
+    row("שגיאה", err) +
+    `</table>` +
+    `<p style="margin-top:22px;font-size:13px;color:#8a8478">` +
+    `הקישור נפתח - התשלום עצמו מאומת בחשבונית שמורנינג מפיק. ` +
+    `נשלח אוטומטית מעמוד התשלום ב-reshimu.co.il</p></div>`;
+  await sendMail(env, mime({
+    to: TO,
+    replyTo: email,
+    subject: `${url ? "תשלום לרשימו" : "תשלום לרשימו נכשל"}: ${d.name} - ${amount} ש"ח`,
+    html: notice,
+  }));
+
+  if (!url) return json({ error: "payment form failed" }, 502);
+  return json({ url }, 200);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -182,6 +314,8 @@ export default {
     // מלכודת הספאם: שדה שאדם אמיתי לעולם לא רואה ולכן לא ממלא.
     // מחזירים 200 בכוונה - בוט שמקבל שגיאה מנסה שוב, בוט שמקבל אישור הולך.
     if (d.website) return new Response("ok", { status: 200, headers });
+
+    if (d.kind === "pay") return handlePay(d, env, headers);
 
     const isBook = d.kind === "book";
     const required = isBook

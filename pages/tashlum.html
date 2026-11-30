@@ -1,0 +1,197 @@
+<header class="hero hero-sm">
+  <div class="wrap">
+    <h1>תשלום לרשימו</h1>
+    <div class="rule"></div>
+    <p class="lede">ממלאים פרטים, בוחרים מסלול, וממשיכים לתשלום מאובטח</p>
+  </div>
+</header>
+
+<style>
+.plans{display:grid;gap:12px;margin:6px 0 4px}
+.plan{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;
+  padding:14px 16px;cursor:pointer;background:var(--white)}
+.plan input{width:auto;margin-top:5px;flex:none}
+.plan strong{display:block;color:var(--ink)}
+.plan span{display:block;font-size:.9rem;color:var(--ink-soft)}
+.plan:has(input:checked){border-color:var(--gold);background:var(--cream-warm)}
+#months-field{display:none}
+.pay-done{font-size:1.1rem}
+.secure-note{font-size:.88rem;color:var(--ink-soft);margin-top:14px}
+</style>
+
+<section>
+  <div class="wrap">
+    <div id="pay-result" class="form-status" role="status"></div>
+
+    <form id="pay-form" class="card" novalidate>
+      <div class="field">
+        <label for="name">שם ומשפחה <span class="req">*</span>
+          <span class="hint">השם שיופיע בחשבונית</span>
+        </label>
+        <input id="name" name="name" type="text" required autocomplete="name">
+      </div>
+
+      <div class="field">
+        <label for="phone">טלפון נייד <span class="req">*</span></label>
+        <input id="phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" placeholder="050-1234567">
+      </div>
+
+      <div class="field">
+        <label for="email">דוא&quot;ל <span class="req">*</span>
+          <span class="hint">לכאן תישלח החשבונית</span>
+        </label>
+        <input id="email" name="email" type="email" required autocomplete="email" dir="ltr">
+      </div>
+
+      <div class="field">
+        <label for="purpose">עבור מה התשלום</label>
+        <input id="purpose" name="purpose" type="text" maxlength="200" placeholder="למשל: ייעוץ, ספר, שירות">
+      </div>
+
+      <div class="field">
+        <label for="amount">סכום בש&quot;ח <span class="req">*</span>
+          <span class="hint">בהוראת קבע - הסכום לכל חיוב חודשי</span>
+        </label>
+        <input id="amount" name="amount" type="number" min="1" step="1" required inputmode="decimal" dir="ltr">
+      </div>
+
+      <div class="field">
+        <label>מסלול התשלום <span class="req">*</span></label>
+        <div class="plans">
+          <label class="plan"><input type="radio" name="plan" value="once" checked>
+            <div><strong>תשלום חד פעמי</strong><span>חיוב אחד, עכשיו</span></div></label>
+          <label class="plan"><input type="radio" name="plan" value="months">
+            <div><strong>הוראת קבע לתקופה</strong><span>חיוב חודשי במספר חודשים שבוחרים</span></div></label>
+          <label class="plan"><input type="radio" name="plan" value="unlimited">
+            <div><strong>הוראת קבע ללא הגבלה</strong><span>חיוב חודשי עד שמבקשים להפסיק</span></div></label>
+        </div>
+      </div>
+
+      <div class="field" id="months-field">
+        <label for="months">מספר חודשים <span class="req">*</span></label>
+        <select id="months" name="months">
+          <option value="3">3 חודשים</option>
+          <option value="6">6 חודשים</option>
+          <option value="10">10 חודשים</option>
+          <option value="12" selected>12 חודשים</option>
+          <option value="18">18 חודשים</option>
+          <option value="24">24 חודשים</option>
+          <option value="36">36 חודשים</option>
+        </select>
+      </div>
+
+      <!-- מלכודת ספאם. אסור להזיז אותה בקיזוז שלילי - במסמך RTL זה מותח את רוחב המסמך. -->
+      <input type="text" name="website" id="website" tabindex="-1" autocomplete="off"
+             aria-hidden="true"
+             style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;padding:0">
+
+      <button type="submit" class="btn" id="pay-submit">המשך לתשלום</button>
+      <div class="form-status" id="pay-status" role="status"></div>
+      <p class="secure-note">התשלום מתבצע בדף סליקה מאובטח, וחשבונית מס/קבלה נשלחת אוטומטית לדוא&quot;ל. בהוראת קבע החיוב הראשון מתבצע עכשיו, והבאים בכל חודש מאותו כרטיס. אפשר להפסיק הוראת קבע בכל עת בפנייה ל-<a href="mailto:jmaor@reshimu.co.il">jmaor@reshimu.co.il</a>. <a href="/refund.html">ביטולים והחזרות</a></p>
+    </form>
+  </div>
+</section>
+
+<script>
+(function () {
+  var form = document.getElementById('pay-form');
+  var status = document.getElementById('pay-status');
+  var result = document.getElementById('pay-result');
+  var btn = document.getElementById('pay-submit');
+  var monthsField = document.getElementById('months-field');
+  var q = new URLSearchParams(location.search);
+
+  function show(el, kind, msg) {
+    el.className = 'form-status ' + kind;
+    el.textContent = msg;
+  }
+
+  // חזרה מדף הסליקה
+  if (q.get('done')) {
+    form.style.display = 'none';
+    show(result, 'ok', 'התשלום התקבל, תודה רבה. החשבונית נשלחת לדוא"ל שמסרת.');
+    return;
+  }
+  if (q.get('fail')) {
+    show(result, 'err', 'התשלום לא הושלם ולא חויבת. אפשר לנסות שוב כאן.');
+  }
+
+  // קישור ממולא מראש: ?amount=100&for=ייעוץ&plan=once|months|unlimited&months=12
+  if (q.get('amount')) form.elements.amount.value = q.get('amount');
+  if (q.get('for')) form.elements.purpose.value = q.get('for');
+  var plan = q.get('plan');
+  if (plan) {
+    var r = form.querySelector('input[name=plan][value="' + plan + '"]');
+    if (r) r.checked = true;
+  }
+  if (q.get('months')) {
+    var sel = form.elements.months, m = q.get('months'), found = false;
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === m) found = true;
+    if (!found) { var o = document.createElement('option'); o.value = m; o.textContent = m + ' חודשים'; sel.appendChild(o); }
+    sel.value = m;
+  }
+
+  function syncPlan() {
+    var p = form.querySelector('input[name=plan]:checked').value;
+    monthsField.style.display = p === 'months' ? 'block' : 'none';
+  }
+  form.addEventListener('change', syncPlan);
+  syncPlan();
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var required = ['name', 'phone', 'email', 'amount'];
+    for (var i = 0; i < required.length; i++) {
+      var el = form.elements[required[i]];
+      if (!el.value.trim()) {
+        show(status, 'err', 'חסר שדה חובה. נא להשלים את כל השדות המסומנים בכוכבית.');
+        el.focus();
+        return;
+      }
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.elements.email.value.trim())) {
+      show(status, 'err', 'כתובת הדוא"ל אינה תקינה.');
+      form.elements.email.focus();
+      return;
+    }
+    var amount = Number(form.elements.amount.value);
+    if (!(amount >= 1)) {
+      show(status, 'err', 'נא להזין סכום של 1 ש"ח לפחות.');
+      form.elements.amount.focus();
+      return;
+    }
+
+    var data = { kind: 'pay' };
+    ['name', 'phone', 'email', 'purpose', 'amount', 'months', 'website']
+      .forEach(function (k) { data[k] = (form.elements[k].value || '').trim(); });
+    data.plan = form.querySelector('input[name=plan]:checked').value;
+
+    btn.disabled = true;
+    show(status, 'ok', 'פותח את דף התשלום...');
+
+    fetch(window.LEAD_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; });
+    }).then(function (x) {
+      if (x.r.status === 422) {
+        show(status, 'err', 'נראה שיש שגיאת כתיב בכתובת הדוא"ל - הדומיין שאחרי ה-@ אינו קיים.');
+        btn.disabled = false;
+        return;
+      }
+      if (x.r.status === 400 && x.j.error === 'bad phone') {
+        show(status, 'err', 'מספר הטלפון אינו תקין.');
+        btn.disabled = false;
+        return;
+      }
+      if (!x.r.ok || !x.j.url) throw new Error(x.r.status);
+      location.href = x.j.url;
+    }).catch(function () {
+      show(status, 'err', 'פתיחת דף התשלום נכשלה. אפשר לכתוב ל-jmaor@reshimu.co.il ונחזור אליך.');
+      btn.disabled = false;
+    });
+  });
+})();
+</script>

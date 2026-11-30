@@ -24,9 +24,11 @@ SITE = "הרב יעקב מאור"
 LEAD_ENDPOINT = "https://api.reshimu.co.il/"
 
 # עמודים שאינם לאינדקס: דף התודה שאליו Grow מעביר את הרוכש אחרי התשלום.
-NOINDEX = {"todah-tomer-dvora.html"}
+NOINDEX = {"todah-tomer-dvora.html", "tashlum.html"}
 
 PAGES = {
+    "tashlum.html": ("", f"תשלום לרשימו | {SITE}",
+                     "תשלום מאובטח לרשימו - חד פעמי או הוראת קבע חודשית."),
     "todah-tomer-dvora.html": ("books", f"תודה על הרכישה | {SITE}",
                                "הורדת המהדורה האלקטרונית של לחיות תומר דבורה."),
     "index.html": ("home", f"{SITE} | ייעוץ אישי ועסקי",
