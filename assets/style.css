@@ -54,15 +54,18 @@ li{margin-bottom:7px}
 .btn-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
 
 .field{margin-bottom:18px}
-.field label{display:block;font-weight:500;color:var(--ink);margin-bottom:6px;font-size:1rem}
+.field label{display:block;font-weight:600;color:var(--ink);margin-bottom:6px;font-size:1.02rem}
 .field .req{color:var(--gold-deep);font-weight:700}
-.field .hint{display:block;font-size:.88rem;color:var(--ink-soft);font-weight:400;margin-top:2px}
-.field input,.field textarea,.field select{width:100%;font-family:inherit;font-size:1rem;
-  color:var(--ink);background:var(--white);border:1px solid var(--line);border-radius:9px;
-  padding:12px 14px;line-height:1.6}
-.field input:focus,.field textarea:focus,.field select:focus{outline:2px solid var(--gold);
-  outline-offset:1px;border-color:var(--gold)}
+.field input,.field textarea,.field select{width:100%;font-family:inherit;font-size:18px;
+  color:var(--ink);background:var(--white);border:2px solid var(--ink-soft);border-radius:9px;
+  padding:14px 16px;line-height:1.5;min-height:52px}
+.field input:focus,.field textarea:focus,.field select:focus{outline:3px solid var(--gold);
+  outline-offset:1px;border-color:var(--gold-deep)}
+.field input::placeholder,.field textarea::placeholder{color:#8a8478}
 .field textarea{min-height:130px;resize:vertical}
+/* ההסבר יושב מתחת לתיבה. כשהוא מעליה, הוא דוחק את התיבה מהכותרת ואדם
+   שמדלג על טקסט מפספס את שתיהן. */
+.field .help{display:block;font-size:.94rem;color:var(--ink-soft);font-weight:400;margin-top:7px}
 .optional-head{margin:30px 0 4px;font-size:.9rem;letter-spacing:.06em;color:var(--gold-deep);font-weight:500}
 .form-status{margin-top:18px;padding:14px 18px;border-radius:9px;display:none}
 .form-status.ok{display:block;background:#eef6ec;border:1px solid #cfe3c8;color:#2c5320}
@@ -92,6 +95,8 @@ footer a{text-decoration:none}
 @media(max-width:600px){
   .hero{padding:54px 0 42px}.hero h1{font-size:1.95rem}.hero p.lede{font-size:1.08rem}
   body{font-size:17px}.card{padding:22px}.topbar nav{gap:14px}
+  .field input,.field select{min-height:56px;font-size:18px}
+  .field label{font-size:1.06rem}
 }
 
 footer p{margin:0}
