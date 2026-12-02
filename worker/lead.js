@@ -156,28 +156,29 @@ function bookHtml(name) {
  */
 function senderCopyHtml(d, isAi) {
   const open = isAi
-    ? `<p>נרשמת לשיעור על בינה מלאכותית לעסקים. השיעור עוד בהכנה, וברגע שייקבע מועד תגיע הודעה עם כל הפרטים.</p>` +
-      `<p style="color:#4a453e">זה מה שכתבת שהיית רוצה לדעת:</p>`
-    : `<p>הפנייה שלך לרשימו הגיעה. להלן עותק של מה שנשלח, כדי שיישאר אצלך.</p>`;
+    ? `<p dir="rtl">נרשמת לשיעור על בינה מלאכותית לעסקים. השיעור עוד בהכנה, וברגע שייקבע מועד תגיע הודעה עם כל הפרטים.</p>` +
+      `<p dir="rtl" style="color:#4a453e">זה מה שכתבת שהיית רוצה לדעת:</p>`
+    : `<p dir="rtl">הפנייה שלך לרשימו הגיעה. להלן עותק של מה שנשלח, כדי שיישאר אצלך.</p>`;
   const close = isAi
-    ? `<p>תוכן השיעור נבנה מהתשובות האלה, ולכן מה שכתבת ייכנס לתוכנו.</p>`
-    : `<p>בעז"ה אחזור אליך בהקדם לטלפון שהשארת${d.phone ? ", " + esc(d.phone) : ""}.</p>`;
+    ? `<p dir="rtl">תוכן השיעור נבנה מהתשובות האלה, ולכן מה שכתבת ייכנס לתוכנו.</p>`
+    : `<p dir="rtl">בעז"ה אחזור אליך בהקדם לטלפון שהשארת${d.phone ? ", " + esc(d.phone) : ""}.</p>`;
   const body = isAi
     ? String(d.subject || "").replace(AI_MARK, "").replace(/^\s*מה היית רוצה לדעת:\s*/m, "").trim()
     : String(d.subject || "").trim();
   return (
     `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.8;color:#1c1a17">` +
-    `<p>שלום ${esc(d.name)},</p>` +
+    `<p dir="rtl">שלום ${esc(d.name)},</p>` +
     open +
     `<div dir="rtl" style="background:#f3ece0;border-right:4px solid #b08434;padding:14px 18px;` +
     `border-radius:8px;white-space:pre-wrap">${esc(body)}</div>` +
     close +
-    `<p>אם משהו דחוף, או שעבר זמן ולא חזרנו - אפשר לכתוב ל<span dir="ltr">${BIZ_MAIL}</span> ` +
-    `או בוואטסאפ ל<span dir="ltr">052-8395189</span>: <a href="${WA}">${WA}</a></p>` +
+    `<p dir="rtl">אם משהו דחוף, או שעבר זמן ולא חזרנו - אפשר לכתוב ל-<span dir="ltr">` +
+    `<a href="mailto:${BIZ_MAIL}">${BIZ_MAIL}</a></span>, או בוואטסאפ לטלפון ` +
+    `<span dir="ltr"><a href="${WA}">052-8395189</a></span>.</p>` +
     `<hr style="border:0;border-top:1px solid #e5ddd0;margin:28px 0">` +
-    `<p style="font-size:14px;color:#4a453e">הדואר הזה נשלח אוטומטית מהטופס באתר ` +
-    `<a href="https://reshimu.co.il">reshimu.co.il</a>, ואין צורך להשיב עליו.</p>` +
-    `<p style="margin-top:22px">יעקב מאור<br>רשימו - עוסק מורשה 013663737</p>` +
+    `<p dir="rtl" style="font-size:14px;color:#4a453e">הדואר הזה נשלח אוטומטית מהטופס באתר ` +
+    `<span dir="ltr"><a href="https://reshimu.co.il">reshimu.co.il</a></span>, ואין צורך להשיב עליו.</p>` +
+    `<p dir="rtl" style="margin-top:22px">יעקב מאור<br>רשימו - עוסק מורשה 013663737</p>` +
     `</div>`
   );
 }
