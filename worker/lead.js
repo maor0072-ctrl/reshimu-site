@@ -32,11 +32,11 @@ const BOOK_DESKTOP = "https://reshimu.co.il/files/koach-haemuna.pdf";
 const BOOK_PAGE = "https://reshimu.co.il/book-koach-haemuna.html";
 const DONATE = "https://nedar.im/7009579";
 
-// עותק לפונה עצמו - כבוי עד שיעקב מאשר את הנוסח (שאלה י1, 02.12.2026).
-// הסיבה שזה קיים: מי שממלא את טופס יצירת הקשר או את ההרשמה לשיעור אינו מקבל
-// דבר מלבד שורה על המסך, שנעלמת ברגע שהוא סוגר את הדף. נמדד בסבב בדיקה
-// כאדם לפי כלל 49. הקוד מוכן, והדלקה היא החלפת false ב-true ופריסה מחדש.
-const CONFIRM_SENDER = false;
+// עותק לפונה עצמו - דולק. יעקב אישר את הנוסח ב-02.12.2026, אחרי שערכו בעצמו
+// בעורך הטלפון (גרסה 3). הסיבה שזה קיים: מי שממלא את טופס יצירת הקשר או את
+// ההרשמה לשיעור אינו מקבל דבר מלבד שורה על המסך, שנעלמת ברגע שהוא
+// סוגר את הדף. נמדד בסבב בדיקה כאדם לפי כלל 49. הנוסח שמור גם ב-outputs/_temp/ux-journey-reshimu/mail-text.md.
+const CONFIRM_SENDER = true;
 const WA = "https://wa.me/972528395189";
 const BIZ_MAIL = "jmaor@reshimu.co.il";
 const AI_MARK = "הרשמה לשיעור בינה מלאכותית";
@@ -157,8 +157,8 @@ function bookHtml(name) {
 function senderCopyHtml(d, isAi) {
   const open = isAi
     ? `<p dir="rtl">נרשמת לשיעור על בינה מלאכותית לעסקים. השיעור עוד בהכנה, וברגע שייקבע מועד תגיע הודעה עם כל הפרטים.</p>` +
-      `<p dir="rtl" style="color:#4a453e">זה מה שכתבת שהיית רוצה לדעת:</p>`
-    : `<p dir="rtl">הפנייה שלך לרשימו הגיעה. להלן עותק של מה שנשלח, כדי שיישאר אצלך.</p>`;
+      `<p dir="rtl" style="color:#4a453e">זה מה שמופיע בהודעה שכתבת:</p>`
+    : `<p dir="rtl">הפנייה שלך לרשימו הגיעה. להלן עותק של ההודעה ששלחת:</p>`;
   const close = isAi
     ? `<p dir="rtl">תוכן השיעור נבנה מהתשובות האלה, ולכן מה שכתבת ייכנס לתוכנו.</p>`
     : `<p dir="rtl">בעז"ה אחזור אליך בהקדם לטלפון שהשארת${d.phone ? ", " + esc(d.phone) : ""}.</p>`;
@@ -178,7 +178,7 @@ function senderCopyHtml(d, isAi) {
     `<hr style="border:0;border-top:1px solid #e5ddd0;margin:28px 0">` +
     `<p dir="rtl" style="font-size:14px;color:#4a453e">הדואר הזה נשלח אוטומטית מהטופס באתר ` +
     `<span dir="ltr"><a href="https://reshimu.co.il">reshimu.co.il</a></span>, ואין צורך להשיב עליו.</p>` +
-    `<p dir="rtl" style="margin-top:22px">יעקב מאור<br>רשימו - עוסק מורשה 013663737</p>` +
+    `<p dir="rtl" style="margin-top:22px">בברכה,<br>יעקב מאור<br>רשימו - עוסק מורשה 013663737</p>` +
     `</div>`
   );
 }
@@ -457,7 +457,7 @@ export default {
     );
 
     // העותק לפונה נשלח **אחרי** ההודעה ליעקב, ובכוונה: הליד הוא מה שחייב
-    // לעבור, וכשל בעותק לא יפיל פנייה אמיתית. כבוי עד אישור הנוסח (י1).
+    // לעבור, וכשל בעותק לא יפיל פנייה אמיתית.
     if (CONFIRM_SENDER) {
       const isAi = String(d.subject || "").indexOf(AI_MARK) === 0;
       await sendMail(env, mime({
