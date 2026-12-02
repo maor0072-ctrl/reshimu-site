@@ -8,6 +8,9 @@ body{font-family:"Heebo","Segoe UI",Arial,sans-serif;background:var(--cream);col
 a{color:var(--gold-deep)}
 
 .topbar{background:var(--white);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40}
+/* הסרגל העליון דביק בגובה 99 פיקסלים, ולכן קפיצה לעוגן או מיקוד בשדה
+   מניחים את כותרת השדה מתחתיו ומסתירים אותה. נמדד בטלפון 02.12.2026. */
+html{scroll-padding-top:112px}
 .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:14px;
   padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
 .topbar .mark{font-weight:700;font-size:1.05rem;color:var(--ink);text-decoration:none}

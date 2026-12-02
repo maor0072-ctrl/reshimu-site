@@ -32,6 +32,15 @@ const BOOK_DESKTOP = "https://reshimu.co.il/files/koach-haemuna.pdf";
 const BOOK_PAGE = "https://reshimu.co.il/book-koach-haemuna.html";
 const DONATE = "https://nedar.im/7009579";
 
+// עותק לפונה עצמו - כבוי עד שיעקב מאשר את הנוסח (שאלה י1, 02.12.2026).
+// הסיבה שזה קיים: מי שממלא את טופס יצירת הקשר או את ההרשמה לשיעור אינו מקבל
+// דבר מלבד שורה על המסך, שנעלמת ברגע שהוא סוגר את הדף. נמדד בסבב בדיקה
+// כאדם לפי כלל 49. הקוד מוכן, והדלקה היא החלפת false ב-true ופריסה מחדש.
+const CONFIRM_SENDER = false;
+const WA = "https://wa.me/972528395189";
+const BIZ_MAIL = "jmaor@reshimu.co.il";
+const AI_MARK = "הרשמה לשיעור בינה מלאכותית";
+
 function cors(origin) {
   const allow = ALLOWED.includes(origin) ? origin : ALLOWED[0];
   return {
@@ -136,6 +145,39 @@ function bookHtml(name) {
     `<p style="font-size:14px;color:#4a453e">בכרטיס אשראי או בביט, העברה חד פעמית או הוראת קבע.</p>` +
     `<p style="margin-top:28px">שנה טובה וגמר חתימה טובה, לך ולכל בני משפחתך!</p>` +
     `<p>באהבה,<br>יעקב מאור<br>0528395189</p>` +
+    `</div>`
+  );
+}
+
+/** העותק שנשלח לפונה עצמו: מה שהוא כתב, ואיך להשיג אותנו בלעדי המייל הזה.
+ *
+ * הנוסח מכוון לאדם שיחפש את זה בתיבה בעוד שבועיים, ולכן הכותרת נושאת את
+ * המילה "רשימו" והגוף נושא את הטקסט שלו עצמו - בלעדיו אין לו שום עותק.
+ */
+function senderCopyHtml(d, isAi) {
+  const open = isAi
+    ? `<p>נרשמת לשיעור על בינה מלאכותית לעסקים. השיעור עוד בהכנה, וברגע שייקבע מועד תגיע הודעה עם כל הפרטים.</p>` +
+      `<p style="color:#4a453e">זה מה שכתבת שהיית רוצה לדעת:</p>`
+    : `<p>הפנייה שלך לרשימו הגיעה. להלן עותק של מה שנשלח, כדי שיישאר אצלך.</p>`;
+  const close = isAi
+    ? `<p>תוכן השיעור נבנה מהתשובות האלה, ולכן מה שכתבת ייכנס לתוכנו.</p>`
+    : `<p>בעז"ה אחזור אליך בהקדם לטלפון שהשארת${d.phone ? ", " + esc(d.phone) : ""}.</p>`;
+  const body = isAi
+    ? String(d.subject || "").replace(AI_MARK, "").replace(/^\s*מה היית רוצה לדעת:\s*/m, "").trim()
+    : String(d.subject || "").trim();
+  return (
+    `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.8;color:#1c1a17">` +
+    `<p>שלום ${esc(d.name)},</p>` +
+    open +
+    `<div dir="rtl" style="background:#f3ece0;border-right:4px solid #b08434;padding:14px 18px;` +
+    `border-radius:8px;white-space:pre-wrap">${esc(body)}</div>` +
+    close +
+    `<p>אם משהו דחוף, או שעבר זמן ולא חזרנו - אפשר לכתוב ל<span dir="ltr">${BIZ_MAIL}</span> ` +
+    `או בוואטסאפ ל<span dir="ltr">052-8395189</span>: <a href="${WA}">${WA}</a></p>` +
+    `<hr style="border:0;border-top:1px solid #e5ddd0;margin:28px 0">` +
+    `<p style="font-size:14px;color:#4a453e">הדואר הזה נשלח אוטומטית מהטופס באתר ` +
+    `<a href="https://reshimu.co.il">reshimu.co.il</a>, ואין צורך להשיב עליו.</p>` +
+    `<p style="margin-top:22px">יעקב מאור<br>רשימו - עוסק מורשה 013663737</p>` +
     `</div>`
   );
 }
@@ -412,6 +454,19 @@ export default {
         html: body,
       })
     );
+
+    // העותק לפונה נשלח **אחרי** ההודעה ליעקב, ובכוונה: הליד הוא מה שחייב
+    // לעבור, וכשל בעותק לא יפיל פנייה אמיתית. כבוי עד אישור הנוסח (י1).
+    if (CONFIRM_SENDER) {
+      const isAi = String(d.subject || "").indexOf(AI_MARK) === 0;
+      await sendMail(env, mime({
+        to: email,
+        replyTo: BIZ_MAIL,
+        subject: isAi ? "רשימו - נרשמת לשיעור על בינה מלאכותית" : "רשימו - הפנייה שלך הגיעה",
+        html: senderCopyHtml(d, isAi),
+      }));
+    }
+
     if (!ok) return new Response("send failed", { status: 502, headers });
     return new Response("ok", { status: 200, headers });
   },
