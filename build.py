@@ -11,6 +11,7 @@ LEAD_ENDPOINT is the URL the contact form POSTs to. The site is static
 (GitHub Pages), so the form cannot be handled in-page - it goes to a small
 Cloudflare Worker that mails the lead onward. Set it here, in one place.
 """
+import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -61,7 +62,7 @@ PAGES = {
     "kita.html": ("ai", f"מסך הכיתה | {SITE}",
                   "המורה או המרצה שולט מהטלפון במסך הגדול בחדר, בלי התקנה ובלי כבל, "
                   "ופניו אל הכיתה כל הזמן."),
-    "tochnit-iskit.html": ("home", f"תוכנית עסקית לעסק חדש - המבנה ואיך מכינים | {SITE}",
+    "tochnit-iskit.html": ("home", f"איך כותבים תוכנית עסקית לעסק חדש - המבנה והמסלול הקצר | {SITE}",
                            "מה נכנס לכל פרק בתוכנית עסקית, בדיקת כדאיות לפני שמתחילים, "
                            "המסלול הקצר לאומדן ראשוני, ושלוש הטעויות שחוזרות כמעט בכל תוכנית."),
     # הכותרת כאן נוקבת „רשימו" ולא בשם הרב, לפי מפרט ה-SEO שאושר בטופיק
@@ -99,6 +100,99 @@ PAGES = {
 }
 
 
+BASE = "https://reshimu.co.il"
+
+# הכתובת הקנונית. `index.html` נגיש גם כ-`/` וגם כ-`/index.html`, ולכן בלי
+# הקנוניקל גוגל רואה שני עמודים זהים ומחליט לבד איזה מהם לדרג.
+def canonical(name: str) -> str:
+    return BASE + "/" if name == "index.html" else BASE + "/" + name
+
+
+# נתוני המבנה. שתי סיבות שהם כאן ולא ביד בכל עמוד: הפרטים העסקיים מופיעים
+# כבר בתחתית כל עמוד ולכן אין כאן שום חשיפה חדשה, ושינוי פרט אחד במקום אחד
+# מתקן את 23 העמודים. עמוד מוחרג מאינדקס אינו מקבל נתוני מבנה בכלל.
+BIZ = {
+    "@type": "ProfessionalService",
+    "@id": BASE + "/#biz",
+    "name": "רשימו - יעקב מאור",
+    "url": BASE + "/",
+    "telephone": "+972528395189",
+    "email": "jmaor@reshimu.co.il",
+    "vatID": "013663737",
+    "areaServed": "IL",
+    "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "גבעון 11",
+        "addressLocality": "גני תקווה",
+        "addressCountry": "IL",
+    },
+    "founder": {"@type": "Person", "name": "הרב יעקב מאור"},
+}
+
+
+def jsonld(name: str, title: str, desc: str) -> str:
+    if name in NOINDEX:
+        return ""
+    page = {
+        "@type": "WebPage",
+        "@id": canonical(name) + "#page",
+        "url": canonical(name),
+        "name": title,
+        "description": desc,
+        "inLanguage": "he-IL",
+        "isPartOf": {"@id": BASE + "/#site"},
+        "about": {"@id": BASE + "/#biz"},
+    }
+    graph = [page]
+    if name == "index.html":
+        graph.append({"@type": "WebSite", "@id": BASE + "/#site", "url": BASE + "/",
+                      "name": SITE, "inLanguage": "he-IL",
+                      "publisher": {"@id": BASE + "/#biz"}})
+        graph.append(BIZ)
+    data = {"@context": "https://schema.org", "@graph": graph}
+    return ('<script type="application/ld+json">'
+            + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            + "</script>" + chr(10))
+
+
+# הסדר של llms.txt, והוא לא אלפביתי: ייעוץ, בינה מלאכותית, ספרים, קשר
+# ובסוף המשפטי. מודל שקורא את הקובץ קורא אותו מלמעלה, ולכן הסדר הוא מה
+# שמסביר לו מה העסק הזה עושה. מחולל מ-PAGES, כדי שעמוד חדש ייכנס מעצמו.
+LLMS_GROUPS = ["home", "ai", "books", "contact", ""]
+LLMS_TITLES = {
+    "home": "ייעוץ עסקי ומדריכים לעסק",
+    "ai": "בינה מלאכותית",
+    "books": "הספרים",
+    "contact": "יצירת קשר",
+    "": "מסמכים משפטיים",
+}
+LLMS_INTRO = (
+    "רשימו היא העוסק המורשה של הרב יעקב מאור: ייעוץ אישי, "
+    "משפחתי ועסקי משנת 2001, תשתיות בינה מלאכותית לעסק ולכיתה, "
+    "וספרי אמונה ומידות. המדריכים באתר נכתבים מהניסיון וממקורות "
+    "רשמיים, וכל נתון רגולטורי נושא את קישור המקור שלו."
+)
+
+
+def write_llms() -> int:
+    out = ["# רשימו - הרב יעקב מאור", "", "> " + LLMS_INTRO, ""]
+    n = 0
+    for g in LLMS_GROUPS:
+        rows = [(name, t, d) for name, (a, t, d) in PAGES.items()
+                if a == g and name not in NOINDEX]
+        if not rows:
+            continue
+        out.append("## " + LLMS_TITLES[g])
+        out.append("")
+        for name, title, desc in rows:
+            out.append("- [%s](%s): %s" % (title.split(" | ")[0], canonical(name), desc))
+            n += 1
+        out.append("")
+    nl = chr(10)
+    (HERE / "llms.txt").write_text(nl.join(out).rstrip() + nl, encoding="utf-8")
+    return n
+
+
 def esc(s) -> str:
     return (str(s).replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;").replace('"', "&quot;"))
@@ -109,7 +203,9 @@ def main():
     foot = (HERE / "_shell-foot.html").read_text(encoding="utf-8")
     for name, (active, title, desc) in PAGES.items():
         h = (head.replace("{{TITLE}}", esc(title)).replace("{{DESC}}", esc(desc))
-                 .replace("{{LEAD_ENDPOINT}}", LEAD_ENDPOINT))
+                 .replace("{{LEAD_ENDPOINT}}", LEAD_ENDPOINT)
+                 .replace("{{CANONICAL}}", canonical(name))
+                 .replace("{{JSONLD}}", jsonld(name, title, desc)))
         for key in ("home", "ai", "books", "contact"):
             h = h.replace("{{NAV_%s}}" % key.upper(),
                           ' class="active"' if key == active else "")
@@ -119,7 +215,9 @@ def main():
         (HERE / name).write_text(h + "\n" + body.rstrip() + "\n" + foot,
                                  encoding="utf-8")
         print("  " + name)
+    n = write_llms()
     print(f"נבנו {len(PAGES)} עמודים.")
+    print(f"llms.txt: {n} עמודים.")
 
 
 if __name__ == "__main__":
